@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoGetters · Retention Diagnostic Console</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1F1A2E; --plum:#221858; --grape:#5E4AA0; --lilac:#8B7BBE; --mist:#B3A4D4;
+    --paper:#FBFAFE; --card:#FFFFFF; --line:#E7E1F2; --muted:#6E6680;
+    --green:#1F7A4D; --amber:#B45309; --red:#B3221C; --bg2:#F4F1FA;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter','Segoe UI',system-ui,sans-serif;background:var(--paper);color:var(--ink);
+       -webkit-font-smoothing:antialiased;line-height:1.45}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 24px 64px}
+  /* header */
+  header{background:linear-gradient(110deg,var(--plum),var(--grape));color:#fff;padding:26px 0 22px;margin-bottom:0;
+         border-bottom:4px solid var(--mist)}
+  header .wrap{padding-bottom:0}
+  .eyebrow{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;opacity:.8;font-weight:700}
+  h1{font-size:27px;font-weight:800;margin:4px 0 2px;letter-spacing:-.4px}
+  .sub{font-size:13.5px;opacity:.88;font-style:italic}
+  /* toggle */
+  .toolbar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;
+           background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;
+           margin:-22px 0 22px;position:relative;box-shadow:0 8px 24px rgba(34,24,88,.08)}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .fgroup{display:flex;flex-direction:column;gap:3px}
+  .fgroup label{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  select{font-family:inherit;font-size:12.5px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;
+         background:#fff;color:var(--ink);min-width:120px;cursor:pointer}
+  .censor{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);
+          border-radius:10px;padding:8px 14px}
+  .censor .c-label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+  .switch{position:relative;display:inline-flex;background:#E0D9F0;border-radius:999px;padding:3px;cursor:pointer;
+          font-size:12px;font-weight:700;user-select:none}
+  .switch span{padding:5px 13px;border-radius:999px;z-index:1;transition:color .2s;color:var(--muted);white-space:nowrap}
+  .switch span.on{color:#fff}
+  .switch .knob{position:absolute;top:3px;bottom:3px;border-radius:999px;background:var(--grape);
+               transition:left .25s cubic-bezier(.4,1.3,.5,1),width .25s}
+  .reset{font-size:11.5px;color:var(--grape);background:none;border:none;cursor:pointer;font-weight:700;text-decoration:underline}
+  /* tabs */
+  .tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:22px;flex-wrap:wrap}
+  .tab{padding:11px 18px;font-size:13.5px;font-weight:700;color:var(--muted);background:none;border:none;cursor:pointer;
+       border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s}
+  .tab:hover{color:var(--grape)}
+  .tab.active{color:var(--plum);border-bottom-color:var(--grape)}
+  /* kpi cards */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:14px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden}
+  .kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--grape)}
+  .kpi.danger::before{background:var(--red)} .kpi.good::before{background:var(--green)} .kpi.warn::before{background:var(--amber)}
+  .kpi .k-label{font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .kpi .k-val{font-size:30px;font-weight:800;letter-spacing:-1px;margin:5px 0 1px}
+  .kpi .k-val.danger{color:var(--red)} .kpi .k-val.good{color:var(--green)} .kpi .k-val.warn{color:var(--amber)}
+  .kpi .k-sub{font-size:11px;color:var(--muted)}
+  /* flag banner */
+  .flag{display:flex;gap:11px;align-items:flex-start;background:#FDF6EC;border:1px solid #F0DcB8;
+        border-left:4px solid var(--amber);border-radius:10px;padding:12px 15px;margin-bottom:18px;font-size:12.5px}
+  .flag b{color:var(--amber)}
+  .flag .x{font-size:15px;line-height:1}
+  /* panels */
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:2fr 1fr}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .panel h3{font-size:14px;font-weight:800;margin-bottom:3px}
+  .panel .p-sub{font-size:11.5px;color:var(--muted);margin-bottom:14px}
+  .chart-box{position:relative;height:280px}
+  .chart-box.tall{height:330px}
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;padding:9px 10px;background:var(--plum);color:#fff;font-weight:700;font-size:11px;
+     letter-spacing:.4px;text-transform:uppercase;cursor:pointer;white-space:nowrap;position:sticky;top:0}
+  th:hover{background:var(--grape)}
+  td{padding:8px 10px;border-bottom:1px solid var(--line)}
+  tbody tr:hover{background:var(--bg2)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:700}
+  .pill.y{background:#FBE5E3;color:var(--red)} .pill.n{background:#E1F2E9;color:var(--green)}
+  .pill.cens{background:#FDF0DC;color:var(--amber)}
+  .seg-tag{font-weight:700}
+  .table-scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .util-bar{display:inline-block;height:7px;border-radius:4px;background:var(--grape);vertical-align:middle;margin-right:6px}
+  .row-count{font-size:12px;color:var(--muted);margin:8px 2px 0}
+  .legend-row{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:10px}
+  .legend-row span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .insight{font-size:12px;color:var(--ink);background:var(--bg2);border-radius:9px;padding:11px 13px;margin-top:13px;line-height:1.5}
+  .insight b{color:var(--grape)}
+  .hide{display:none}
+  footer{text-align:center;font-size:11px;color:var(--muted);margin-top:30px}
+  @media(max-width:880px){.g2,.g3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">GoGetters Inc · RevOps</div>
+    <h1>Retention Diagnostic Console</h1>
+    <div class="sub">$16.2M ARR across 100 accounts · built to separate real signal from cohort artifact</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <div class="filters">
+      <div class="fgroup"><label>Segment</label>
+        <select id="f-seg"><option value="">All segments</option><option>SMB</option><option>MM</option><option>ENT</option></select></div>
+      <div class="fgroup"><label>Industry</label>
+        <select id="f-ind"><option value="">All industries</option></select></div>
+      <div class="fgroup"><label>Cohort year</label>
+        <select id="f-coh"><option value="">All cohorts</option></select></div>
+      <button class="reset" id="reset">Reset filters</button>
+    </div>
+    <div class="censor">
+      <span class="c-label" title="The 2024 cohort has not reached a renewal decision yet. Renewal-eligible view excludes them so retention is not inflated by untested accounts.">Retention basis</span>
+      <div class="switch" id="censor-switch">
+        <div class="knob"></div>
+        <span data-mode="naive">Naive (all)</span>
+        <span data-mode="eligible" class="on">Renewal-eligible</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="exec">Exec Overview</button>
+    <button class="tab" data-tab="cohort">Cohort &amp; Censoring</button>
+    <button class="tab" data-tab="seg">Segments &amp; Industry</button>
+    <button class="tab" data-tab="accounts">Account Drill-down</button>
+  </div>
+
+  <!-- EXEC -->
+  <section id="tab-exec">
+    <div class="kpis" id="exec-kpis"></div>
+    <div id="exec-flag"></div>
+    <div class="grid g2">
+      <div class="panel"><h3>Churn reasons</h3><div class="p-sub">Stated by AM in SFDC at close — defensible signal (single-select, attribution-biased)</div>
+        <div class="chart-box"><canvas id="c-reason"></canvas></div></div>
+      <div class="panel"><h3>ARR: active vs at-risk</h3><div class="p-sub">Where the revenue concentration sits</div>
+        <div class="chart-box"><canvas id="c-arr"></canvas></div></div>
+    </div>
+    <div class="insight" id="exec-insight"></div>
+  </section>
+
+  <!-- COHORT -->
+  <section id="tab-cohort" class="hide">
+    <div class="flag"><span class="x">⚑</span><div><b>The core finding.</b> Every pre-2024 cohort shows ~100% churn; every 2024 cohort shows 0%. That isn't a retention curve — it's a structural artifact. All churn events sit in 2024, so "tenure at churn" is just (2024 − signup year). The 2024 cohort isn't retained; it's <b>right-censored</b> (hasn't reached renewal). Use the renewal-eligible basis for any retention number.</div></div>
+    <div class="grid g2">
+      <div class="panel"><h3>Churn rate by contract-start cohort</h3><div class="p-sub">A step function, not decay — the tell of a constructed dataset</div>
+        <div class="chart-box"><canvas id="c-cohort"></canvas></div></div>
+      <div class="panel"><h3>Retention: naive vs censoring-aware</h3><div class="p-sub">Why the basis you choose changes the headline by 10×</div>
+        <div class="chart-box"><canvas id="c-basis"></canvas></div></div>
+    </div>
+    <div class="insight"><b>Read:</b> Among the 60 renewal-eligible (pre-2024) accounts, only 2 retained — 3.3% logo retention, 6.1% GRR. The naive 42% counts 40 untested 2024 accounts as wins. Both numbers are shown so the panel can see the gap; the 6% is the honest one, though it is itself depressed by the data's construction.</div>
+  </section>
+
+  <!-- SEGMENTS -->
+  <section id="tab-seg" class="hide">
+    <div class="flag"><span class="x">⚑</span><div><b>Read directionally, not causally.</b> Segment &amp; industry churn rates track <i>which cohorts happen to be older</i>, not which customers fit worse. Mid-Market's high churn is largely explained by only 21% of MM accounts being 2024-vintage (vs 58% of SMB).</div></div>
+    <div class="grid g2">
+      <div class="panel"><h3>Churn rate by segment</h3><div class="p-sub">With % of each segment that is 2024-vintage (the confound)</div>
+        <div class="chart-box"><canvas id="c-seg"></canvas></div></div>
+      <div class="panel"><h3>Churn rate by industry</h3><div class="p-sub">Manufacturing 100% — but zero Manufacturing accounts started in 2024</div>
+        <div class="chart-box"><canvas id="c-ind"></canvas></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="panel"><h3>Utilisation vs weekly active users</h3><div class="p-sub">Real gap between churned &amp; active — but confounded with cohort age</div>
+        <div class="chart-box"><canvas id="c-scatter"></canvas></div></div>
+      <div class="panel"><h3>ARR concentration by segment</h3><div class="p-sub">ENT = 48% of accounts but 74% of ARR → justifies tiered coverage</div>
+        <div class="chart-box"><canvas id="c-segarr"></canvas></div></div>
+    </div>
+  </section>
+
+  <!-- ACCOUNTS -->
+  <section id="tab-accounts" class="hide">
+    <div class="panel">
+      <h3>Account-level drill-down</h3><div class="p-sub">Click any column header to sort. Filters &amp; retention basis above apply. Censored = 2024 cohort, not yet renewal-eligible.</div>
+      <div class="table-scroll">
+        <table id="acct-table"><thead><tr>
+          <th data-k="name">Account</th><th data-k="segment">Seg</th><th data-k="industry">Industry</th>
+          <th data-k="cohortYear">Cohort</th><th data-k="arr">ARR</th><th data-k="util">Util %</th>
+          <th data-k="wau">WAU</th><th data-k="status">Status</th><th data-k="reason">Churn reason</th>
+        </tr></thead><tbody id="acct-body"></tbody></table>
+      </div>
+      <div class="row-count" id="acct-count"></div>
+    </div>
+  </section>
+
+  <footer>GoGetters retention console · figures recompute live with filters · renewal-eligible basis recommended for all retention metrics</footer>
+</div>
+
+<script>
+const DATA = [{"name": "Account 1", "start": "2024-01-15", "churned": false, "churnDate": null, "arr": 45000, "util": 85, "wau": 15, "reason": null, "segment": "SMB", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 2", "start": "2024-01-20", "churned": false, "churnDate": null, "arr": 75000, "util": 70, "wau": 25, "reason": null, "segment": "MM", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 3", "start": "2023-02-01", "churned": true, "churnDate": "2024-02-01", "arr": 120000, "util": 30, "wau": 8, "reason": "Low Product Adoption/Usage", "segment": "MM", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 4", "start": "2023-02-05", "churned": false, "churnDate": null, "arr": 250000, "util": 90, "wau": 50, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2023}, {"name": "Account 5", "start": "2020-02-10", "churned": true, "churnDate": "2024-02-10", "arr": 150000, "util": 40, "wau": 12, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 6", "start": "2023-03-15", "churned": true, "churnDate": "2024-03-15", "arr": 85000, "util": 50, "wau": 20, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "MM", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 7", "start": "2024-03-20", "churned": false, "churnDate": null, "arr": 300000, "util": 95, "wau": 60, "reason": null, "segment": "ENT", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 8", "start": "2023-04-01", "churned": true, "churnDate": "2024-04-01", "arr": 180000, "util": 25, "wau": 7, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 9", "start": "2024-04-10", "churned": false, "churnDate": null, "arr": 40000, "util": 80, "wau": 10, "reason": null, "segment": "SMB", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 10", "start": "2020-04-15", "churned": true, "churnDate": "2024-04-15", "arr": 220000, "util": 35, "wau": 18, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 11", "start": "2023-05-01", "churned": true, "churnDate": "2024-05-01", "arr": 95000, "util": 45, "wau": 15, "reason": "Competitive Threat", "segment": "MM", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 12", "start": "2024-05-20", "churned": false, "churnDate": null, "arr": 60000, "util": 75, "wau": 30, "reason": null, "segment": "SMB", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 13", "start": "2023-06-01", "churned": true, "churnDate": "2024-06-01", "arr": 110000, "util": 30, "wau": 9, "reason": "Lack of Perceived Value/ROI", "segment": "MM", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 14", "start": "2024-06-15", "churned": false, "churnDate": null, "arr": 275000, "util": 88, "wau": 55, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 15", "start": "2020-06-20", "churned": true, "churnDate": "2024-06-20", "arr": 140000, "util": 40, "wau": 14, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 16", "start": "2023-07-01", "churned": true, "churnDate": "2024-07-01", "arr": 70000, "util": 55, "wau": 22, "reason": "Product Gaps/Unmet Needs", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 17", "start": "2024-07-10", "churned": false, "churnDate": null, "arr": 320000, "util": 92, "wau": 65, "reason": null, "segment": "ENT", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 18", "start": "2023-08-01", "churned": true, "churnDate": "2024-08-01", "arr": 160000, "util": 28, "wau": 6, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 19", "start": "2024-08-15", "churned": false, "churnDate": null, "arr": 55000, "util": 82, "wau": 18, "reason": null, "segment": "SMB", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 20", "start": "2020-08-20", "churned": true, "churnDate": "2024-08-20", "arr": 200000, "util": 38, "wau": 20, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 21", "start": "2023-09-01", "churned": true, "churnDate": "2024-09-01", "arr": 35000, "util": 60, "wau": 12, "reason": "Negative Support/Service Experience", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 22", "start": "2024-09-10", "churned": false, "churnDate": null, "arr": 90000, "util": 78, "wau": 35, "reason": null, "segment": "MM", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 23", "start": "2023-10-01", "churned": true, "churnDate": "2024-10-01", "arr": 130000, "util": 32, "wau": 11, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 24", "start": "2024-10-15", "churned": false, "churnDate": null, "arr": 290000, "util": 89, "wau": 58, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 25", "start": "2020-10-20", "churned": true, "churnDate": "2024-10-20", "arr": 170000, "util": 42, "wau": 16, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 26", "start": "2023-11-01", "churned": true, "churnDate": "2024-11-01", "arr": 50000, "util": 58, "wau": 25, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 27", "start": "2024-11-12", "churned": false, "churnDate": null, "arr": 22000, "util": 65, "wau": 8, "reason": null, "segment": "SMB", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 28", "start": "2023-12-01", "churned": true, "churnDate": "2024-12-01", "arr": 190000, "util": 22, "wau": 5, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 29", "start": "2024-12-15", "churned": false, "churnDate": null, "arr": 480000, "util": 98, "wau": 100, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 30", "start": "2020-12-20", "churned": true, "churnDate": "2024-12-20", "arr": 240000, "util": 33, "wau": 17, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2020}, {"name": "Account 31", "start": "2024-01-05", "churned": false, "churnDate": null, "arr": 35000, "util": 88, "wau": 14, "reason": null, "segment": "SMB", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 32", "start": "2023-01-10", "churned": true, "churnDate": "2024-01-10", "arr": 105000, "util": 35, "wau": 10, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 33", "start": "2024-02-15", "churned": false, "churnDate": null, "arr": 260000, "util": 91, "wau": 52, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 34", "start": "2020-02-20", "churned": true, "churnDate": "2024-02-20", "arr": 135000, "util": 45, "wau": 13, "reason": "Lack of Perceived Value/ROI", "segment": "MM", "industry": "Healthcare", "cohortYear": 2020}, {"name": "Account 35", "start": "2023-03-01", "churned": true, "churnDate": "2024-03-01", "arr": 80000, "util": 52, "wau": 21, "reason": "Competitive Threat", "segment": "MM", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 36", "start": "2024-03-18", "churned": false, "churnDate": null, "arr": 310000, "util": 93, "wau": 62, "reason": null, "segment": "ENT", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 37", "start": "2023-04-05", "churned": true, "churnDate": "2024-04-05", "arr": 175000, "util": 29, "wau": 8, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 38", "start": "2024-04-25", "churned": false, "churnDate": null, "arr": 45000, "util": 84, "wau": 16, "reason": null, "segment": "SMB", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 39", "start": "2020-05-10", "churned": true, "churnDate": "2024-05-10", "arr": 210000, "util": 36, "wau": 19, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2020}, {"name": "Account 40", "start": "2023-05-15", "churned": true, "churnDate": "2024-05-15", "arr": 65000, "util": 57, "wau": 24, "reason": "Product Gaps/Unmet Needs", "segment": "SMB", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 41", "start": "2024-06-01", "churned": false, "churnDate": null, "arr": 280000, "util": 87, "wau": 56, "reason": null, "segment": "ENT", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 42", "start": "2023-06-10", "churned": true, "churnDate": "2024-06-10", "arr": 115000, "util": 31, "wau": 9, "reason": "Lack of Perceived Value/ROI", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 43", "start": "2024-07-05", "churned": false, "churnDate": null, "arr": 330000, "util": 94, "wau": 68, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 44", "start": "2020-07-15", "churned": true, "churnDate": "2024-07-15", "arr": 145000, "util": 39, "wau": 15, "reason": "Low Product Adoption/Usage", "segment": "MM", "industry": "Healthcare", "cohortYear": 2020}, {"name": "Account 45", "start": "2023-08-01", "churned": true, "churnDate": "2024-08-01", "arr": 75000, "util": 53, "wau": 23, "reason": "Negative Support/Service Experience", "segment": "MM", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 46", "start": "2024-08-20", "churned": false, "churnDate": null, "arr": 95000, "util": 79, "wau": 38, "reason": null, "segment": "MM", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 47", "start": "2023-09-05", "churned": true, "churnDate": "2024-09-05", "arr": 125000, "util": 33, "wau": 12, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 48", "start": "2024-09-22", "churned": false, "churnDate": null, "arr": 295000, "util": 90, "wau": 59, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 49", "start": "2020-10-10", "churned": true, "churnDate": "2024-10-10", "arr": 165000, "util": 41, "wau": 17, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2020}, {"name": "Account 50", "start": "2023-10-18", "churned": true, "churnDate": "2024-10-18", "arr": 40000, "util": 62, "wau": 14, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "SMB", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 51", "start": "2024-01-15", "churned": false, "churnDate": null, "arr": 48000, "util": 86, "wau": 17, "reason": null, "segment": "SMB", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 52", "start": "2024-01-20", "churned": false, "churnDate": null, "arr": 82000, "util": 71, "wau": 28, "reason": null, "segment": "MM", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 53", "start": "2023-02-01", "churned": true, "churnDate": "2024-02-01", "arr": 140000, "util": 28, "wau": 7, "reason": "Low Product Adoption/Usage", "segment": "MM", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 54", "start": "2023-02-05", "churned": false, "churnDate": null, "arr": 270000, "util": 92, "wau": 53, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2023}, {"name": "Account 55", "start": "2021-02-10", "churned": true, "churnDate": "2024-02-10", "arr": 180000, "util": 38, "wau": 11, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 56", "start": "2023-03-15", "churned": true, "churnDate": "2024-03-15", "arr": 92000, "util": 48, "wau": 23, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "MM", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 57", "start": "2024-03-20", "churned": false, "churnDate": null, "arr": 330000, "util": 96, "wau": 64, "reason": null, "segment": "ENT", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 58", "start": "2023-04-01", "churned": true, "churnDate": "2024-04-01", "arr": 200000, "util": 24, "wau": 6, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 59", "start": "2024-04-10", "churned": false, "churnDate": null, "arr": 42000, "util": 81, "wau": 11, "reason": null, "segment": "SMB", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 60", "start": "2021-04-15", "churned": true, "churnDate": "2024-04-15", "arr": 250000, "util": 34, "wau": 19, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 61", "start": "2023-05-01", "churned": true, "churnDate": "2024-05-01", "arr": 98000, "util": 43, "wau": 18, "reason": "Competitive Threat", "segment": "MM", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 62", "start": "2024-05-20", "churned": false, "churnDate": null, "arr": 68000, "util": 76, "wau": 33, "reason": null, "segment": "SMB", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 63", "start": "2023-06-01", "churned": true, "churnDate": "2024-06-01", "arr": 130000, "util": 29, "wau": 8, "reason": "Lack of Perceived Value/ROI", "segment": "MM", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 64", "start": "2024-06-15", "churned": false, "churnDate": null, "arr": 290000, "util": 87, "wau": 57, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 65", "start": "2021-06-20", "churned": true, "churnDate": "2024-06-20", "arr": 160000, "util": 39, "wau": 15, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 66", "start": "2023-07-01", "churned": true, "churnDate": "2024-07-01", "arr": 72000, "util": 54, "wau": 24, "reason": "Product Gaps/Unmet Needs", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 67", "start": "2024-07-10", "churned": false, "churnDate": null, "arr": 350000, "util": 93, "wau": 67, "reason": null, "segment": "ENT", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 68", "start": "2023-08-01", "churned": true, "churnDate": "2024-08-01", "arr": 180000, "util": 27, "wau": 7, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 69", "start": "2024-08-15", "churned": false, "churnDate": null, "arr": 58000, "util": 83, "wau": 20, "reason": null, "segment": "SMB", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 70", "start": "2021-08-20", "churned": true, "churnDate": "2024-08-20", "arr": 220000, "util": 37, "wau": 21, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 71", "start": "2023-09-01", "churned": true, "churnDate": "2024-09-01", "arr": 38000, "util": 59, "wau": 13, "reason": "Negative Support/Service Experience", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 72", "start": "2024-09-10", "churned": false, "churnDate": null, "arr": 93000, "util": 77, "wau": 36, "reason": null, "segment": "MM", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 73", "start": "2023-10-01", "churned": true, "churnDate": "2024-10-01", "arr": 150000, "util": 31, "wau": 10, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 74", "start": "2024-10-15", "churned": false, "churnDate": null, "arr": 310000, "util": 88, "wau": 61, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 75", "start": "2021-10-20", "churned": true, "churnDate": "2024-10-20", "arr": 190000, "util": 41, "wau": 18, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 76", "start": "2023-11-01", "churned": true, "churnDate": "2024-11-01", "arr": 53000, "util": 57, "wau": 26, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "SMB", "industry": "Retail", "cohortYear": 2023}, {"name": "Account 77", "start": "2024-11-12", "churned": false, "churnDate": null, "arr": 25000, "util": 64, "wau": 9, "reason": null, "segment": "SMB", "industry": "Technology", "cohortYear": 2024}, {"name": "Account 78", "start": "2023-12-01", "churned": true, "churnDate": "2024-12-01", "arr": 210000, "util": 21, "wau": 6, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Finance", "cohortYear": 2023}, {"name": "Account 79", "start": "2024-12-15", "churned": false, "churnDate": null, "arr": 490000, "util": 97, "wau": 105, "reason": null, "segment": "ENT", "industry": "Healthcare", "cohortYear": 2024}, {"name": "Account 80", "start": "2021-12-20", "churned": true, "churnDate": "2024-12-20", "arr": 260000, "util": 32, "wau": 18, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Manufacturing", "cohortYear": 2021}, {"name": "Account 81", "start": "2024-01-05", "churned": false, "churnDate": null, "arr": 37000, "util": 87, "wau": 15, "reason": null, "segment": "SMB", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 82", "start": "2023-01-10", "churned": true, "churnDate": "2024-01-10", "arr": 125000, "util": 34, "wau": 11, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 83", "start": "2024-02-15", "churned": false, "churnDate": null, "arr": 280000, "util": 90, "wau": 54, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 84", "start": "2021-02-20", "churned": true, "churnDate": "2024-02-20", "arr": 155000, "util": 44, "wau": 14, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2021}, {"name": "Account 85", "start": "2023-03-01", "churned": true, "churnDate": "2024-03-01", "arr": 83000, "util": 51, "wau": 22, "reason": "Competitive Threat", "segment": "MM", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 86", "start": "2024-03-18", "churned": false, "churnDate": null, "arr": 340000, "util": 92, "wau": 63, "reason": null, "segment": "ENT", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 87", "start": "2023-04-05", "churned": true, "churnDate": "2024-04-05", "arr": 195000, "util": 28, "wau": 9, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 88", "start": "2024-04-25", "churned": false, "churnDate": null, "arr": 47000, "util": 83, "wau": 17, "reason": null, "segment": "SMB", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 89", "start": "2021-05-10", "churned": true, "churnDate": "2024-05-10", "arr": 230000, "util": 35, "wau": 20, "reason": "Key Stakeholder Change", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2021}, {"name": "Account 90", "start": "2023-05-15", "churned": true, "churnDate": "2024-05-15", "arr": 68000, "util": 56, "wau": 25, "reason": "Product Gaps/Unmet Needs", "segment": "SMB", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 91", "start": "2024-06-01", "churned": false, "churnDate": null, "arr": 300000, "util": 86, "wau": 58, "reason": null, "segment": "ENT", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 92", "start": "2023-06-10", "churned": true, "churnDate": "2024-06-10", "arr": 135000, "util": 30, "wau": 10, "reason": "Lack of Perceived Value/ROI", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 93", "start": "2024-07-05", "churned": false, "churnDate": null, "arr": 360000, "util": 93, "wau": 69, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 94", "start": "2021-07-15", "churned": true, "churnDate": "2024-07-15", "arr": 175000, "util": 38, "wau": 16, "reason": "Low Product Adoption/Usage", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2021}, {"name": "Account 95", "start": "2023-08-01", "churned": true, "churnDate": "2024-08-01", "arr": 78000, "util": 52, "wau": 24, "reason": "Negative Support/Service Experience", "segment": "MM", "industry": "Manufacturing", "cohortYear": 2023}, {"name": "Account 96", "start": "2024-08-20", "churned": false, "churnDate": null, "arr": 98000, "util": 78, "wau": 40, "reason": null, "segment": "MM", "industry": "Retail", "cohortYear": 2024}, {"name": "Account 97", "start": "2023-09-05", "churned": true, "churnDate": "2024-09-05", "arr": 145000, "util": 32, "wau": 13, "reason": "Key Stakeholder Change", "segment": "MM", "industry": "Technology", "cohortYear": 2023}, {"name": "Account 98", "start": "2024-09-22", "churned": false, "churnDate": null, "arr": 320000, "util": 89, "wau": 62, "reason": null, "segment": "ENT", "industry": "Finance", "cohortYear": 2024}, {"name": "Account 99", "start": "2021-10-10", "churned": true, "churnDate": "2024-10-10", "arr": 185000, "util": 40, "wau": 19, "reason": "Lack of Perceived Value/ROI", "segment": "ENT", "industry": "Healthcare", "cohortYear": 2021}, {"name": "Account 100", "start": "2023-10-18", "churned": true, "churnDate": "2024-10-18", "arr": 43000, "util": 61, "wau": 15, "reason": "Budgetary Concerns/Re-evaluation of ROI", "segment": "SMB", "industry": "Manufacturing", "cohortYear": 2023}];
+const fmt$ = v => '$'+(v>=1e6?(v/1e6).toFixed(2)+'M':(v/1e3).toFixed(0)+'K');
+const pct = (a,b)=> b===0?'—':(100*a/b).toFixed(1)+'%';
+const C = {plum:'#221858',grape:'#5E4AA0',lilac:'#8B7BBE',mist:'#B3A4D4',green:'#1F7A4D',amber:'#B45309',red:'#B3221C',blue:'#2E6E9E',line:'#E7E1F2',muted:'#6E6680'};
+Chart.defaults.font.family="'Inter',system-ui,sans-serif";
+Chart.defaults.font.size=11; Chart.defaults.color=C.muted;
+
+let state = {seg:'',ind:'',coh:'',basis:'eligible',sortK:'arr',sortDir:-1};
+let charts = {};
+
+// populate industry & cohort filters
+[...new Set(DATA.map(d=>d.industry))].sort().forEach(i=>{
+  const o=document.createElement('option');o.textContent=i;document.getElementById('f-ind').appendChild(o);});
+[...new Set(DATA.map(d=>d.cohortYear))].sort().forEach(y=>{
+  const o=document.createElement('option');o.value=y;o.textContent=y;document.getElementById('f-coh').appendChild(o);});
+
+function baseSet(){ // apply censoring basis (not the segment/industry filters)
+  return state.basis==='eligible' ? DATA.filter(d=>d.cohortYear<2024) : DATA.slice();
+}
+function filtered(){ // apply user filters on top of basis
+  return baseSet().filter(d=>
+    (!state.seg||d.segment===state.seg)&&
+    (!state.ind||d.industry===state.ind)&&
+    (!state.coh||d.cohortYear==state.coh));
+}
+function destroy(id){ if(charts[id]){charts[id].destroy(); delete charts[id];} }
+
+/* ---------- EXEC ---------- */
+function renderExec(){
+  const f=filtered(), n=f.length, ch=f.filter(d=>d.churned);
+  const tot=f.reduce((s,d)=>s+d.arr,0), chArr=ch.reduce((s,d)=>s+d.arr,0);
+  const logoRet=pct(n-ch.length,n), grr=pct(tot-chArr,tot);
+  const basisLabel = state.basis==='eligible'?'renewal-eligible':'all accounts';
+  const k=document.getElementById('exec-kpis'); k.innerHTML='';
+  const cards=[
+    {l:'Accounts ('+basisLabel+')',v:n,s:ch.length+' churned'},
+    {l:'Logo retention',v:logoRet,s:(n-ch.length)+' of '+n+' retained',c:(n-ch.length)/n<0.5?'danger':'good'},
+    {l:'GRR (ARR-weighted)',v:grr,s:fmt$(tot-chArr)+' of '+fmt$(tot)+' kept',c:(tot-chArr)/tot<0.5?'danger':'good'},
+    {l:'ARR at risk / lost',v:fmt$(chArr),s:pct(chArr,tot)+' of filtered ARR',c:'danger'},
+    {l:'Avg util · churned',v:(ch.length?Math.round(ch.reduce((s,d)=>s+d.util,0)/ch.length):0)+'%',s:'vs active accounts',c:'warn'},
+  ];
+  cards.forEach(c=>{
+    const d=document.createElement('div');d.className='kpi '+(c.c||'');
+    d.innerHTML='<div class="k-label">'+c.l+'</div><div class="k-val '+(c.c||'')+'">'+c.v+'</div><div class="k-sub">'+c.s+'</div>';
+    k.appendChild(d);});
+  document.getElementById('exec-flag').innerHTML = state.basis==='naive'
+    ? '<div class="flag"><span class="x">⚑</span><div><b>Naive basis active.</b> These figures count the 2024 cohort as retained, though none have reached renewal. Switch to <b>renewal-eligible</b> for defensible retention numbers.</div></div>'
+    : '';
+  // reason chart
+  const rc={}; ch.forEach(d=>{if(d.reason){const r=d.reason.replace('/Re-evaluation of ROI','').replace('Lack of Perceived Value/ROI','Lack of Perceived ROI').replace('Low Product Adoption/Usage','Low Adoption/Usage'); rc[r]=(rc[r]||0)+1;}});
+  const re=Object.entries(rc).sort((a,b)=>b[1]-a[1]);
+  destroy('reason');
+  charts.reason=new Chart(document.getElementById('c-reason'),{type:'bar',
+    data:{labels:re.map(x=>x[0]),datasets:[{data:re.map(x=>x[1]),backgroundColor:C.grape,borderRadius:5}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:C.line},ticks:{precision:0}},y:{grid:{display:false}}},maintainAspectRatio:false}});
+  // arr chart
+  destroy('arr');
+  charts.arr=new Chart(document.getElementById('c-arr'),{type:'doughnut',
+    data:{labels:['Active ARR','Churned/at-risk ARR'],datasets:[{data:[tot-chArr,chArr],backgroundColor:[C.green,C.red],borderWidth:0}]},
+    options:{cutout:'62%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.label+': '+fmt$(c.raw)}}},maintainAspectRatio:false}});
+  document.getElementById('exec-insight').innerHTML='<b>So what:</b> on the renewal-eligible basis the book is in crisis — GRR '+grr+'. The defensible levers are the clustered churn reasons (adoption &amp; perceived value), not the segment rankings. Fixing measurement is prerequisite to trusting any of these cuts.';
+}
+
+/* ---------- COHORT ---------- */
+function renderCohort(){
+  const years=[...new Set(DATA.map(d=>d.cohortYear))].sort();
+  const rate=years.map(y=>{const g=DATA.filter(d=>d.cohortYear===y);return 100*g.filter(d=>d.churned).length/g.length;});
+  const cnt=years.map(y=>DATA.filter(d=>d.cohortYear===y).length);
+  destroy('cohort');
+  charts.cohort=new Chart(document.getElementById('c-cohort'),{type:'bar',
+    data:{labels:years.map((y,i)=>y+' (n='+cnt[i]+')'),datasets:[{data:rate,backgroundColor:years.map(y=>y<2024?C.plum:C.mist),borderRadius:5}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'Churn '+c.raw.toFixed(0)+'%'}}},scales:{y:{max:105,grid:{color:C.line},ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}},maintainAspectRatio:false}});
+  // basis comparison
+  const elig=DATA.filter(d=>d.cohortYear<2024), eN=elig.length, eCh=elig.filter(d=>d.churned).length;
+  const eTot=elig.reduce((s,d)=>s+d.arr,0), eChArr=elig.filter(d=>d.churned).reduce((s,d)=>s+d.arr,0);
+  const allTot=DATA.reduce((s,d)=>s+d.arr,0), allChArr=DATA.filter(d=>d.churned).reduce((s,d)=>s+d.arr,0);
+  destroy('basis');
+  charts.basis=new Chart(document.getElementById('c-basis'),{type:'bar',
+    data:{labels:['Logo retention','GRR (ARR)'],datasets:[
+      {label:'Naive (all accts)',data:[100*(DATA.length-DATA.filter(d=>d.churned).length)/DATA.length,100*(allTot-allChArr)/allTot],backgroundColor:C.mist,borderRadius:5},
+      {label:'Renewal-eligible',data:[100*(eN-eCh)/eN,100*(eTot-eChArr)/eTot],backgroundColor:C.grape,borderRadius:5}]},
+    options:{plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toFixed(1)+'%'}}},scales:{y:{max:100,grid:{color:C.line},ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}},maintainAspectRatio:false}});
+}
+
+/* ---------- SEGMENTS ---------- */
+function renderSeg(){
+  const segs=['SMB','MM','ENT'];
+  const churnRate=segs.map(s=>{const g=DATA.filter(d=>d.segment===s);return 100*g.filter(d=>d.churned).length/g.length;});
+  const vintage=segs.map(s=>{const g=DATA.filter(d=>d.segment===s);return 100*g.filter(d=>d.cohortYear===2024).length/g.length;});
+  destroy('seg');
+  charts.seg=new Chart(document.getElementById('c-seg'),{type:'bar',
+    data:{labels:segs.map(s=>s==='MM'?'Mid-Market':s==='ENT'?'Enterprise':s),datasets:[
+      {label:'Churn rate %',data:churnRate,backgroundColor:C.red,borderRadius:5},
+      {label:'% started in 2024',data:vintage,backgroundColor:C.blue,borderRadius:5}]},
+    options:{plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toFixed(0)+'%'}}},scales:{y:{max:100,grid:{color:C.line},ticks:{callback:v=>v+'%'}},x:{grid:{display:false}}},maintainAspectRatio:false}});
+  // industry
+  const inds=[...new Set(DATA.map(d=>d.industry))].sort();
+  const iRate=inds.map(i=>{const g=DATA.filter(d=>d.industry===i);return 100*g.filter(d=>d.churned).length/g.length;});
+  destroy('ind');
+  charts.ind=new Chart(document.getElementById('c-ind'),{type:'bar',
+    data:{labels:inds,datasets:[{data:iRate,backgroundColor:C.lilac,borderRadius:5}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'Churn '+c.raw.toFixed(0)+'%'}}},scales:{x:{max:100,grid:{color:C.line},ticks:{callback:v=>v+'%'}},y:{grid:{display:false}}},maintainAspectRatio:false}});
+  // scatter
+  destroy('scatter');
+  charts.scatter=new Chart(document.getElementById('c-scatter'),{type:'scatter',
+    data:{datasets:[
+      {label:'Active',data:DATA.filter(d=>!d.churned).map(d=>({x:d.util,y:d.wau})),backgroundColor:C.green},
+      {label:'Churned',data:DATA.filter(d=>d.churned).map(d=>({x:d.util,y:d.wau})),backgroundColor:C.red}]},
+    options:{plugins:{legend:{position:'bottom'}},scales:{x:{title:{display:true,text:'% Utilisation'},grid:{color:C.line}},y:{title:{display:true,text:'Weekly active users'},grid:{color:C.line}}},maintainAspectRatio:false}});
+  // seg arr
+  const segArr=segs.map(s=>DATA.filter(d=>d.segment===s).reduce((a,d)=>a+d.arr,0));
+  destroy('segarr');
+  charts.segarr=new Chart(document.getElementById('c-segarr'),{type:'doughnut',
+    data:{labels:segs.map(s=>s==='MM'?'Mid-Market':s==='ENT'?'Enterprise':s),datasets:[{data:segArr,backgroundColor:[C.mist,C.lilac,C.plum],borderWidth:0}]},
+    options:{cutout:'58%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.label+': '+fmt$(c.raw)+' ('+(100*c.raw/segArr.reduce((a,b)=>a+b,0)).toFixed(0)+'%)'}}},maintainAspectRatio:false}});
+}
+
+/* ---------- ACCOUNTS ---------- */
+function renderAccounts(){
+  const rows=filtered().map(d=>({...d,status:d.churned?'Churned':(d.cohortYear===2024?'Active (censored)':'Retained')}));
+  rows.sort((a,b)=>{let x=a[state.sortK],y=b[state.sortK];if(typeof x==='string'){x=x||'';y=y||'';return state.sortDir*x.localeCompare(y);}return state.sortDir*((x||0)-(y||0));});
+  const maxU=100; const tb=document.getElementById('acct-body');tb.innerHTML='';
+  rows.forEach(d=>{
+    const tr=document.createElement('tr');
+    const statusPill = d.churned?'<span class="pill y">Churned</span>':(d.cohortYear===2024?'<span class="pill cens">Censored</span>':'<span class="pill n">Retained</span>');
+    tr.innerHTML='<td>'+d.name+'</td><td class="seg-tag">'+d.segment+'</td><td>'+d.industry+'</td><td>'+d.cohortYear+'</td>'+
+      '<td>'+fmt$(d.arr)+'</td><td><span class="util-bar" style="width:'+(d.util/maxU*46)+'px"></span>'+d.util+'%</td>'+
+      '<td>'+d.wau+'</td><td>'+statusPill+'</td><td style="color:var(--muted)">'+(d.reason||'—')+'</td>';
+    tb.appendChild(tr);});
+  document.getElementById('acct-count').textContent=rows.length+' accounts shown · basis: '+(state.basis==='eligible'?'renewal-eligible (pre-2024)':'all accounts');
+}
+
+/* ---------- wiring ---------- */
+function renderActive(){
+  const t=document.querySelector('.tab.active').dataset.tab;
+  if(t==='exec')renderExec(); else if(t==='cohort')renderCohort(); else if(t==='seg')renderSeg(); else renderAccounts();
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');
+  document.querySelectorAll('section').forEach(s=>s.classList.add('hide'));
+  document.getElementById('tab-'+t.dataset.tab).classList.remove('hide');
+  renderActive();}));
+['f-seg','f-ind','f-coh'].forEach(id=>document.getElementById(id).addEventListener('change',e=>{
+  state[id.split('-')[1]]=e.target.value;renderActive();}));
+document.getElementById('reset').addEventListener('click',()=>{
+  state.seg=state.ind=state.coh='';document.getElementById('f-seg').value='';document.getElementById('f-ind').value='';document.getElementById('f-coh').value='';renderActive();});
+// censor switch
+const sw=document.getElementById('censor-switch');
+function setKnob(){const spans=[...sw.querySelectorAll('span')];const active=spans.find(s=>s.dataset.mode===state.basis);
+  spans.forEach(s=>s.classList.toggle('on',s.dataset.mode===state.basis));
+  const knob=sw.querySelector('.knob');knob.style.left=active.offsetLeft+'px';knob.style.width=active.offsetWidth+'px';}
+sw.querySelectorAll('span').forEach(s=>s.addEventListener('click',()=>{state.basis=s.dataset.mode;setKnob();renderActive();}));
+// account sort
+document.querySelectorAll('#acct-table th').forEach(th=>th.addEventListener('click',()=>{
+  const k=th.dataset.k==='status'?'cohortYear':th.dataset.k;
+  if(state.sortK===k)state.sortDir*=-1;else{state.sortK=k;state.sortDir=-1;}renderAccounts();}));
+
+window.addEventListener('load',()=>{setKnob();renderExec();});
+setTimeout(setKnob,60);
+</script>
+</body>
+</html>
